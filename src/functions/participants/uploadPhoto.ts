@@ -3,8 +3,9 @@ import { ResponseHandler } from "../../shared/ResponseHandler";
 import { prisma } from "../../infra/prismaClient";
 import { parseFormData } from "shared/ParseFormData";
 import AWS from "aws-sdk";
+import { resolveS3Config } from "../../infra/awsClientConfig";
 
-const s3 = new AWS.S3();
+const s3 = new AWS.S3(resolveS3Config());
 
 export const handler: Handler = async (_event: APIGatewayProxyEvent, _context: Context): Promise<APIGatewayProxyStructuredResultV2> => {
   const responseHandler = new ResponseHandler(_event);
@@ -41,7 +42,10 @@ export const handler: Handler = async (_event: APIGatewayProxyEvent, _context: C
 
     await s3.putObject(params).promise();
 
-    const url = `https://participants-photo.s3.amazonaws.com/${params.Key}`;
+    const s3Endpoint = process.env.S3_ENDPOINT || process.env.AWS_ENDPOINT_URL;
+    const url = s3Endpoint
+      ? `${s3Endpoint.replace(/\/$/, "")}/${params.Bucket}/${params.Key}`
+      : `https://participants-photo.s3.amazonaws.com/${params.Key}`;
 
     const data = await prisma.participants.update({
       where: {

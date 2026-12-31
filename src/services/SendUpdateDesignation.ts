@@ -1,16 +1,11 @@
 import { SQS } from "aws-sdk";
 import { Designation } from "../domain/Designation";
 import { v4 as uuid } from "uuid";
-
-const checkOffline = (config: Object) => (process.env.NODE_ENV === "local" ? config : {});
+import { resolveSqsConfig } from "../infra/awsClientConfig";
 
 export class SendUpdateDesignation {
   async execute(designation: Designation) {
-    const sqs = new SQS(
-      checkOffline({
-        endpoint: "http://0.0.0.0:9324"
-      })
-    );
+    const sqs = new SQS(resolveSqsConfig());
 
     await sqs
       .sendMessage({

@@ -5,6 +5,7 @@ import { DesignationRepository } from "repositories/DesignationRepository";
 import { SendAssignmentDesignation } from "services/SendAssignmentDesignation";
 import { SQSMessageDispatcher } from "services/SQSMessageDispatcher";
 import { MessageGenerator, MessageType } from "services/MessageGenerator";
+import { isGroupSendEnabled } from "services/GroupMessagingSettings";
 
 const designationRepository = new DesignationRepository();
 const sqsDispatcher = new SQSMessageDispatcher();
@@ -29,7 +30,7 @@ export async function TransactionStatusDesignationOpenLess2Hours(designationOpen
 
   console.log("[TRANSACAO-DESIGNACAO] Notificando coordenador sobre o atraso.");
   const data = await getCoordinatorGroup(designation)
-  if (data?.group?.coordinator) {
+  if (data?.group?.coordinator && (await isGroupSendEnabled(designation.group))) {
     const { coordinator } = data.group;
     const message = messageGenerator.generate(MessageType.COORDINATOR_ALERT, {
       recipientName: "Coordenador", // getCoordinatorGroup sub-query only retrieves phone

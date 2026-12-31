@@ -18,7 +18,30 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
     return "55" + phone;
   }
 
+  private isLocalMockUrl(url: string): boolean {
+    return url.includes("localhost") || url.includes("127.0.0.1") || url.includes("zapi-mock");
+  }
+
+  private getBaseUrl(): string {
+    return process.env.Z_API_URL || Z_API_URL || "";
+  }
+
+  private isMockedOrBlocked(): boolean {
+    const url = this.getBaseUrl();
+    if (this.isLocalMockUrl(url)) {
+      return false; // deixa chamar o servidor mock HTTP local
+    }
+    if (process.env.NODE_ENV === "local" && process.env.ALLOW_REAL_ZAPI !== "true") {
+      return true;
+    }
+    return !url || url.includes("mock");
+  }
+
   async sendMessage({ phone, message, title, delayMessage }: WhatsAppAdapterSendMessage) {
+    if (this.isMockedOrBlocked()) {
+      console.log(`[Z_API-MOCK] Bloqueado envio real em modo local para ${this.formatPhone(phone)}: ${title || message.slice(0, 60)}`);
+      return;
+    }
     const data: any = {
       message: message,
       phone: this.formatPhone(phone),
@@ -34,10 +57,10 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
 
     const options = {
       method: "POST",
-      url: `${Z_API_URL}/${INSTANCE_ID}/token/${INSTANCE_TOKEN}/send-text`,
+      url: `${this.getBaseUrl()}/${process.env.INSTANCE_ID || INSTANCE_ID}/token/${process.env.INSTANCE_TOKEN || INSTANCE_TOKEN}/send-text`,
       headers: {
         "Content-Type": "application/json",
-        "client-token": USER_TOKEN_ID,
+        "client-token": process.env.USER_TOKEN_ID || USER_TOKEN_ID,
       },
       data: data,
     };
@@ -55,6 +78,10 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
   }
 
   async sendButtonMessage({ phone, message, title, footer, buttonActions, delayMessage }: WhatsAppAdapterSendButtonMessage) {
+    if (this.isMockedOrBlocked()) {
+      console.log(`[Z_API-MOCK] Bloqueado envio de botão em modo local para ${this.formatPhone(phone)}: ${title || message.slice(0, 60)}`);
+      return;
+    }
     const data: any = {
       phone: this.formatPhone(phone),
       message: message,
@@ -72,10 +99,10 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
 
     const options = {
       method: "POST",
-      url: `${Z_API_URL}/${INSTANCE_ID}/token/${INSTANCE_TOKEN}/send-button-actions`,
+      url: `${this.getBaseUrl()}/${process.env.INSTANCE_ID || INSTANCE_ID}/token/${process.env.INSTANCE_TOKEN || INSTANCE_TOKEN}/send-button-actions`,
       headers: {
         "Content-Type": "application/json",
-        "client-token": USER_TOKEN_ID,
+        "client-token": process.env.USER_TOKEN_ID || USER_TOKEN_ID,
       },
       data: data,
     };
@@ -93,6 +120,10 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
   }
 
   async sendButtonOTP({ phone, message, code, buttonText, delayMessage }: WhatsAppAdapterSendButtonOTP) {
+    if (this.isMockedOrBlocked()) {
+      console.log(`[Z_API-MOCK] Bloqueado envio de OTP em modo local para ${this.formatPhone(phone)}`);
+      return;
+    }
     const data: any = {
       phone: this.formatPhone(phone),
       message: message,
@@ -103,10 +134,10 @@ export class Z_APIWhatsAppAdapter implements WhatsAppAdapter {
 
     const options = {
       method: "POST",
-      url: `${Z_API_URL}/${INSTANCE_ID}/token/${INSTANCE_TOKEN}/send-button-otp`,
+      url: `${this.getBaseUrl()}/${process.env.INSTANCE_ID || INSTANCE_ID}/token/${process.env.INSTANCE_TOKEN || INSTANCE_TOKEN}/send-button-otp`,
       headers: {
         "Content-Type": "application/json",
-        "client-token": USER_TOKEN_ID,
+        "client-token": process.env.USER_TOKEN_ID || USER_TOKEN_ID,
       },
       data: data,
     };

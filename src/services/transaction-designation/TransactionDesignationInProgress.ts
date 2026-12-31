@@ -4,10 +4,13 @@ import { prisma } from "infra/prismaClient";
 import { DesignationRepository } from "repositories/DesignationRepository";
 import { SQSMessageDispatcher } from "services/SQSMessageDispatcher";
 import { MessageGenerator, MessageType } from "services/MessageGenerator";
+import { ShortLinkService } from "services/ShortLinkService";
+import { isGroupSendEnabled } from "services/GroupMessagingSettings";
 
 const designationRepository = new DesignationRepository();
 const sqsDispatcher = new SQSMessageDispatcher();
 const messageGenerator = new MessageGenerator();
+const shortLinkService = new ShortLinkService();
 
 export async function TransactionDesignationInProgress(designationInProgress: Designations) {
   console.log(`[TRANSACAO-DESIGNACAO] Designação ${designationInProgress.id} entrando em conclusão.`);
@@ -31,6 +34,12 @@ export async function TransactionDesignationInProgress(designationInProgress: De
   );
 
   if (participantsNotify.length > 0) {
+    if (!(await isGroupSendEnabled(designation.group))) {
+      console.log(`[TRANSACAO-DESIGNACAO] Envio de mensagens desligado para o grupo ${designation.group.name}. Notificação coletiva ignorada.`);
+      console.log("[TRANSACAO-DESIGNACAO] Fluxo de conclusão finalizado.");
+      return;
+    }
+
     console.log(
       `[TRANSACAO-DESIGNACAO] Detectados ${participantsNotify.length} participantes pendentes de justificativa. Enviando notificação coletiva.`
     );
@@ -43,15 +52,17 @@ export async function TransactionDesignationInProgress(designationInProgress: De
       },
     });
 
-    if (!shortLink) {
-      console.error(
-        `[TRANSACAO-DESIGNACAO] Erro ao recuperar link encurtado para designação ${designationInProgress.id}. Notificações de justificativa não serão enviadas.`
-      );
-      return;
-    }
-
     const domain = process.env.SHORT_LINK_DOMAIN || "https://go.tpedigital.com.br";
-    const loginLink = `${domain}/s/${shortLink.code}`;
+    let loginLink: string;
+    if (shortLink) {
+      loginLink = `${domain}/s/${shortLink.code}`;
+    } else {
+      const apiUrl = process.env.API_URL || "https://api.tpedigital.com.br/dev";
+      console.log(
+        `[TRANSACAO-DESIGNACAO] Link encurtado ausente para designação ${designationInProgress.id}. Gerando sob demanda.`
+      );
+      loginLink = await shortLinkService.shorten(`${apiUrl}/public/start/${designationInProgress.id}`);
+    }
 
     const recipientPhones: string[] = [];
     if (designation.group.whatsappId) {

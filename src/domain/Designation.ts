@@ -122,12 +122,20 @@ export class Designation {
   }
 
   get captainsAndCoordinators(): Participant[] {
-    const participants: Participant[] = [];
+    const isResponsible = (p: Participant) =>
+      p.profile === ParticipantProfile.CAPTAIN || p.profile === ParticipantProfile.COORDINATOR;
+    const all = [
+      ...this.participants,
+      ...this.assignments.flatMap((a) => a.participants),
+      ...this.incidents,
+    ];
     console.log(`Procurando responsáveis`);
-    participants.push(...this.participants.filter((p) => p.profile === ParticipantProfile.CAPTAIN || p.profile === ParticipantProfile.COORDINATOR));
-    participants.push(...this.assignments.map((a) => a.participants.filter((p) => p.profile === ParticipantProfile.CAPTAIN || p.profile === ParticipantProfile.COORDINATOR)).flat());
-
-    return participants;
+    const seen = new Set<string>();
+    return all.filter((p) => {
+      if (!isResponsible(p) || seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
   }
 
   get retryGenerateAssignment() {
