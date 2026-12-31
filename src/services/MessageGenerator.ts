@@ -17,6 +17,8 @@ export interface MessageData {
   code?: string;
   loginLink?: string;
   generalLink?: string;
+  /** linha extra opcional (rodízio de café/limpeza e limpeza da sala); vazia = mensagem igual à de sempre */
+  supplyLine?: string;
 }
 
 export class MessageGenerator {
@@ -54,7 +56,7 @@ export class MessageGenerator {
       "📢 TPE Digital | Designação Arquivada\n\n[GREETING], [NAME]!\n\nA designação *[DETAILS]* foi arquivada e encerrada no sistema.\n\nA partir de agora, não é mais possível realizar edições nesta designação.\n\n[CLOSING]"
     ],
     [MessageType.INVITATION_GROUP_TEXT]: [
-      "📢 *TPE Digital | Designação disponível*\n\n[GREETING] 😊\n\nA designação de [DETAILS] já está disponível.\n\n🔗 *Para consultar os detalhes, acesse os links abaixo:*\n\n🌐 *Designação Geral*\n[GENERAL_LINK]\n\n👤 *Minha Designação*\n[LOGIN_LINK]\n\nEm caso de dúvidas técnicas ou necessidade de atualização de dados, entre em contato com o SAC TPE Digital.\n\n[CLOSING]"
+      "📢 *TPE Digital | Designação disponível*\n\n[GREETING] 😊\n\nA designação de [DETAILS] já está disponível.[SUPPLY]\n\n🔗 *Para consultar os detalhes, acesse os links abaixo:*\n\n🌐 *Designação Geral*\n[GENERAL_LINK]\n\n👤 *Minha Designação*\n[LOGIN_LINK]\n\nEm caso de dúvidas técnicas ou necessidade de atualização de dados, entre em contato com o SAC TPE Digital.\n\n[CLOSING]"
     ],
   };
 
@@ -71,6 +73,9 @@ export class MessageGenerator {
     if (data.details) {
       message = message.replace("[DETAILS]", data.details);
     }
+
+    // só o INVITATION_GROUP_TEXT tem [SUPPLY]; sem linha o marcador some e o texto fica igual ao de antes
+    message = message.replace("[SUPPLY]", data.supplyLine ? `\n\n${data.supplyLine}` : "");
 
     if (data.code) {
       message = message.replace("[CODE]", data.code);
