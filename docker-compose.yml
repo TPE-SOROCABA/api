@@ -1,19 +1,60 @@
-version: '3.8'
-
 services:
   db-postgres:
-    image: postgres:13
+    image: postgres:16-alpine
+    container_name: tpe-api-postgres
+    restart: unless-stopped
     ports:
-      - '5432:5432'
+      - "${POSTGRES_PORT:-5434}:5432"
     environment:
-      - POSTGRES_USER=johndoe
-      - POSTGRES_PASSWORD=123456
-      - POSTGRES_DB=tpe
-  queue:
-    image: softwaremill/elasticmq:latest
-    container_name: sqs-offline
-    ports:
-      - 9324:9324
+      POSTGRES_USER: tpe
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: tpedigital
     volumes:
-      - ./elasticMQ/elasticmq.conf:/opt/elasticmq.conf
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tpe -d tpedigital"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
 
+  floci:
+    image: floci/floci:latest
+    container_name: tpe-api-floci
+    restart: unless-stopped
+    ports:
+      - "4566:4566"
+    environment:
+      FLOCI_HOSTNAME: floci
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    volumes:
+      - floci-data:/app/data
+
+  floci-init:
+    image: amazon/aws-cli:latest
+    container_name: tpe-api-floci-init
+    depends_on:
+      - floci
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://floci:4566
+    volumes:
+      - ./scripts/floci-init.sh:/init.sh:ro
+    entrypoint: ["/bin/sh", "/init.sh"]
+    restart: "no"
+
+  zapi-mock:
+    image: node:20-alpine
+    container_name: tpe-api-zapi-mock
+    restart: unless-stopped
+    ports:
+      - "${ZAPI_MOCK_PORT:-9999}:9999"
+    volumes:
+      - ./scripts/zapi-mock-server.mjs:/app/server.mjs:ro
+    command: ["node", "/app/server.mjs"]
+
+volumes:
+  postgres-data:
+  floci-data:

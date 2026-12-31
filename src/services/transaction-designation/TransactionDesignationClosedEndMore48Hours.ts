@@ -4,6 +4,7 @@ import { DesignationRepository } from "repositories/DesignationRepository";
 import { CreateDesignationUseCase } from "services/CreateDesignationUseCase";
 import { SQSMessageDispatcher } from "services/SQSMessageDispatcher";
 import { MessageGenerator, MessageType } from "services/MessageGenerator";
+import { isGroupSendEnabled } from "services/GroupMessagingSettings";
 
 const designationRepository = new DesignationRepository();
 const sqsDispatcher = new SQSMessageDispatcher();
@@ -41,7 +42,8 @@ export async function TransactionDesignationClosedEndMore48Hours(designationClos
 
     console.log(`[TRANSACAO-DESIGNACAO] Notificando ${designation.captainsAndCoordinators.length} coordenadores sobre o arquivamento via SQS.`);
 
-    const messages = designation.captainsAndCoordinators.map((coordinator) => {
+    const sendEnabled = await isGroupSendEnabled(designation.group);
+    const messages = (sendEnabled ? designation.captainsAndCoordinators : []).map((coordinator) => {
       const message = messageGenerator.generate(MessageType.ARCHIVE_NOTIFICATION, {
         recipientName: coordinator.name,
         details: designation.group.name,

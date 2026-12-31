@@ -7,6 +7,7 @@ import { Weekday_PT_BR } from "../../enums/Weekday";
 import { DesignationStatus } from "@prisma/client";
 import { BadRequestException } from "shared/Exception";
 import { SendUpdateDesignation } from "services/SendUpdateDesignation";
+import { isGroupSendEnabled } from "services/GroupMessagingSettings";
 
 const designationRepository = new DesignationRepository();
 const messageGenerator = new MessageGenerator();
@@ -28,7 +29,7 @@ export const handler: Handler = async (_event: APIGatewayProxyEventV2, _context:
     designation.cancelDesignation(body.justification);
     await sendUpdateDesignation.execute(designation);
 
-    if (designation.group.whatsappId) {
+    if (designation.group.whatsappId && (await isGroupSendEnabled(designation.group))) {
       console.log(`[ENVIO-DESIGNACAO] Grupo ${designation.group.name} possui WhatsApp ID. Enviando cancelamento.`);
 
       const message = messageGenerator.generate(MessageType.CANCELLATION_GROUP, {

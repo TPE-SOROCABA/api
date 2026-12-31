@@ -1,7 +1,5 @@
 import { SQS } from "aws-sdk";
-import { v4 as uuid } from "uuid";
-
-const checkOffline = (config: Object) => (process.env.NODE_ENV === "local" ? config : {});
+import { resolveSqsConfig } from "../infra/awsClientConfig";
 
 export type QueueMessagePayload = {
     phone: string;
@@ -22,11 +20,7 @@ export class SQSMessageDispatcher {
     private lastScheduledAt: number;
 
     constructor() {
-        this.sqs = new SQS(
-            checkOffline({
-                endpoint: "http://0.0.0.0:9324"
-            })
-        );
+        this.sqs = new SQS(resolveSqsConfig());
         this.lastScheduledAt = Math.floor(Date.now() / 1000);
     }
 
